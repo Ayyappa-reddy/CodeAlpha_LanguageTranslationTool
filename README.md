@@ -305,4 +305,4 @@ If you encounter any issues or have questions, please:
 
 **Happy Translating! 🌐✨**
 
-Made with ❤️ by [Your Name]
+Made with ❤️ by Ayyappa Reddy
