@@ -7,7 +7,7 @@ async function testAutoDetect() {
     try {
         console.log('Testing auto-detect with text:', testText);
         
-        const response = await axios.post('http://localhost:3000/translate', {
+        const response = await axios.post('http://localhost:3000/api/translate', {
             text: testText,
             fromLang: 'auto',
             toLang: 'es'
@@ -29,7 +29,7 @@ async function testSpecificLanguage() {
     try {
         console.log('\nTesting specific language (French) with text:', testText);
         
-        const response = await axios.post('http://localhost:3000/translate', {
+        const response = await axios.post('http://localhost:3000/api/translate', {
             text: testText,
             fromLang: 'fr',
             toLang: 'en'
@@ -57,7 +57,7 @@ async function runTests() {
 // Check if server is running
 async function checkServer() {
     try {
-        const response = await axios.get('http://localhost:3000/health');
+        const response = await axios.get('http://localhost:3000/api/health');
         console.log('✅ Server is running:', response.data);
         return true;
     } catch (error) {
