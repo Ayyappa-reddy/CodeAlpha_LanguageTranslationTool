@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translation Tool Demo</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌐 Language Translation Tool - Demo</h1>
+            <p>Demo mode - UI features only (no actual translation)</p>
+        </header>
+
+        <main class="translation-container">
+            <div class="language-selectors">
+                <div class="language-group">
+                    <label for="fromLang">From Language:</label>
+                    <select id="fromLang">
+                        <option value="auto">Auto-detect</option>
+                        <option value="en" selected>English</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="zh-Hans">Chinese (Simplified)</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="it">Italian</option>
+                        <option value="pt">Portuguese</option>
+                        <option value="ru">Russian</option>
+                        <option value="ar">Arabic</option>
+                        <option value="hi">Hindi</option>
+                    </select>
+                </div>
+
+                <button id="swapBtn" class="swap-btn" title="Swap languages">
+                    <span>⇄</span>
+                </button>
+
+                <div class="language-group">
+                    <label for="toLang">To Language:</label>
+                    <select id="toLang">
+                        <option value="es" selected>Spanish</option>
+                        <option value="en">English</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="zh-Hans">Chinese (Simplified)</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="it">Italian</option>
+                        <option value="pt">Portuguese</option>
+                        <option value="ru">Russian</option>
+                        <option value="ar">Arabic</option>
+                        <option value="hi">Hindi</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="text-areas">
+                <div class="text-area-group">
+                    <label for="inputText">Input Text:</label>
+                    <textarea 
+                        id="inputText" 
+                        placeholder="Enter text to translate..."
+                        rows="8"
+                    >Hello, how are you today?</textarea>
+                    <div class="text-info">
+                        <span id="charCount">0 characters</span>
+                        <div class="text-actions">
+                            <button id="speakInput" class="speak-btn" title="Listen to input text">
+                                🔊
+                            </button>
+                            <button id="clearInput" class="clear-btn">Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-area-group">
+                    <label for="outputText">Translation:</label>
+                    <textarea 
+                        id="outputText" 
+                        placeholder="Translation will appear here..."
+                        rows="8"
+                        readonly
+                    >¡Hola, cómo estás hoy?</textarea>
+                    <div class="text-info">
+                        <div class="text-actions">
+                            <button id="speakOutput" class="speak-btn" title="Listen to translation">
+                                🔊
+                            </button>
+                            <button id="copyOutput" class="copy-btn">Copy</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="translateBtn" class="translate-btn">
+                    <span class="btn-text">Translate (Demo)</span>
+                    <span class="btn-loading" style="display: none;">Translating...</span>
+                </button>
+            </div>
+
+            <!-- Detected Language Display -->
+            <div id="detectedLanguage" class="detected-language" style="display: none;">
+                <span>🔍 Detected language: <strong id="detectedLangName"></strong></span>
+            </div>
+        </main>
+
+        <footer>
+            <p>Demo Mode - Powered by Microsoft Azure Translator API (not connected)</p>
+        </footer>
+    </div>
+
+    <script>
+        // Demo script with mock functionality
+        const inputText = document.getElementById('inputText');
+        const outputText = document.getElementById('outputText');
+        const fromLang = document.getElementById('fromLang');
+        const toLang = document.getElementById('toLang');
+        const translateBtn = document.getElementById('translateBtn');
+        const swapBtn = document.getElementById('swapBtn');
+        const clearInputBtn = document.getElementById('clearInput');
+        const copyOutputBtn = document.getElementById('copyOutput');
+        const charCount = document.getElementById('charCount');
+        const speakInputBtn = document.getElementById('speakInput');
+        const speakOutputBtn = document.getElementById('speakOutput');
+        const detectedLanguage = document.getElementById('detectedLanguage');
+        const detectedLangName = document.getElementById('detectedLangName');
+
+        let speechSynthesis = window.speechSynthesis;
+        let currentUtterance = null;
+        let voicesLoaded = false;
+
+        // Mock translations for demo
+        const mockTranslations = {
+            'en-es': '¡Hola, cómo estás hoy?',
+            'en-fr': 'Bonjour, comment allez-vous aujourd\'hui?',
+            'en-de': 'Hallo, wie geht es dir heute?',
+            'en-zh-Hans': '你好，你今天怎么样？',
+            'en-ja': 'こんにちは、今日はお元気ですか？',
+            'en-ko': '안녕하세요, 오늘 어떠세요?',
+            'en-it': 'Ciao, come stai oggi?',
+            'en-pt': 'Olá, como você está hoje?',
+            'en-ru': 'Привет, как дела сегодня?',
+            'en-ar': 'مرحبا، كيف حالك اليوم؟',
+            'en-hi': 'नमस्ते, आज आप कैसे हैं?'
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            inputText.addEventListener('input', updateCharCount);
+            translateBtn.addEventListener('click', handleTranslate);
+            swapBtn.addEventListener('click', swapLanguages);
+            clearInputBtn.addEventListener('click', clearInput);
+            copyOutputBtn.addEventListener('click', copyOutput);
+            speakInputBtn.addEventListener('click', () => speakText(inputText.value, fromLang.value));
+            speakOutputBtn.addEventListener('click', () => speakText(outputText.value, toLang.value));
+            
+            updateCharCount();
+            
+            if (!speechSynthesis) {
+                speakInputBtn.style.display = 'none';
+                speakOutputBtn.style.display = 'none';
+            } else {
+                initializeSpeechSynthesis();
+            }
+        });
+
+        function updateCharCount() {
+            const count = inputText.value.length;
+            charCount.textContent = `${count} character${count !== 1 ? 's' : ''}`;
+        }
+
+        function handleTranslate() {
+            const text = inputText.value.trim();
+            
+            if (!text) {
+                showAlert('Please enter some text to translate.', 'error');
+                return;
+            }
+            
+            if (fromLang.value === toLang.value && fromLang.value !== 'auto') {
+                showAlert('Source and target languages must be different.', 'error');
+                return;
+            }
+            
+            // Mock translation
+            const fromCode = fromLang.value === 'auto' ? 'en' : fromLang.value;
+            const toCode = toLang.value;
+            const translationKey = `${fromCode}-${toCode}`;
+            
+            const mockTranslation = mockTranslations[translationKey] || 
+                `[Demo translation from ${fromCode} to ${toCode}]`;
+            
+            outputText.value = mockTranslation;
+            
+            // Show detected language if auto-detect was used
+            if (fromLang.value === 'auto') {
+                showDetectedLanguage('en');
+            } else {
+                hideDetectedLanguage();
+            }
+            
+            showAlert('Demo translation completed! (This is a mock translation)', 'success');
+        }
+
+        function showDetectedLanguage(langCode) {
+            const langNames = {
+                'en': 'English', 'es': 'Spanish', 'fr': 'French', 'de': 'German',
+                'zh-Hans': 'Chinese (Simplified)', 'ja': 'Japanese', 'ko': 'Korean'
+            };
+            detectedLangName.textContent = langNames[langCode] || langCode;
+            detectedLanguage.style.display = 'block';
+        }
+
+        function hideDetectedLanguage() {
+            detectedLanguage.style.display = 'none';
+        }
+
+        function swapLanguages() {
+            const tempLang = fromLang.value;
+            fromLang.value = toLang.value;
+            toLang.value = tempLang;
+            
+            if (tempLang === 'auto') {
+                fromLang.value = 'en';
+            }
+            
+            if (inputText.value && outputText.value) {
+                const tempText = inputText.value;
+                inputText.value = outputText.value;
+                outputText.value = tempText;
+                updateCharCount();
+            }
+            
+            hideDetectedLanguage();
+            
+            swapBtn.style.transform = 'rotate(180deg)';
+            setTimeout(() => {
+                swapBtn.style.transform = '';
+            }, 300);
+        }
+
+        function clearInput() {
+            inputText.value = '';
+            outputText.value = '';
+            updateCharCount();
+            hideDetectedLanguage();
+            inputText.focus();
+        }
+
+        async function copyOutput() {
+            const text = outputText.value;
+            
+            if (!text) {
+                showAlert('No translation to copy.', 'error');
+                return;
+            }
+            
+            try {
+                await navigator.clipboard.writeText(text);
+                copyOutputBtn.textContent = 'Copied!';
+                copyOutputBtn.classList.add('copied');
+                
+                setTimeout(() => {
+                    copyOutputBtn.textContent = 'Copy';
+                    copyOutputBtn.classList.remove('copied');
+                }, 2000);
+                
+                showAlert('Translation copied to clipboard!', 'success');
+            } catch (error) {
+                showAlert('Failed to copy to clipboard.', 'error');
+            }
+        }
+
+        function initializeSpeechSynthesis() {
+            if (speechSynthesis.getVoices().length > 0) {
+                voicesLoaded = true;
+            }
+            
+            speechSynthesis.onvoiceschanged = function() {
+                voicesLoaded = true;
+            };
+        }
+
+        function speakText(text, langCode) {
+            if (!text.trim()) {
+                showAlert('No text to speak.', 'error');
+                return;
+            }
+            
+            if (!speechSynthesis) {
+                showAlert('Text-to-speech is not supported in your browser.', 'error');
+                return;
+            }
+            
+            if (currentUtterance) {
+                speechSynthesis.cancel();
+            }
+            
+            if (!voicesLoaded) {
+                showAlert('Please wait for voices to load, then try again.', 'warning');
+                return;
+            }
+            
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.lang = langCode === 'auto' ? 'en-US' : langCode;
+            currentUtterance.rate = 0.9;
+            
+            const voices = speechSynthesis.getVoices();
+            const preferredVoice = voices.find(voice => 
+                voice.lang.toLowerCase().startsWith(langCode.toLowerCase()) ||
+                voice.lang.toLowerCase().startsWith('en')
+            );
+            
+            if (preferredVoice) {
+                currentUtterance.voice = preferredVoice;
+            }
+            
+            currentUtterance.onstart = function() {
+                const isInput = text === inputText.value;
+                const speakBtn = isInput ? speakInputBtn : speakOutputBtn;
+                speakBtn.classList.add('speaking');
+                speakBtn.textContent = '🔊';
+            };
+            
+            currentUtterance.onend = function() {
+                speakInputBtn.classList.remove('speaking');
+                speakOutputBtn.classList.remove('speaking');
+                speakInputBtn.textContent = '🔊';
+                speakOutputBtn.textContent = '🔊';
+                currentUtterance = null;
+            };
+            
+            currentUtterance.onerror = function(event) {
+                speakInputBtn.classList.remove('speaking');
+                speakOutputBtn.classList.remove('speaking');
+                speakInputBtn.textContent = '🔊';
+                speakOutputBtn.textContent = '🔊';
+                currentUtterance = null;
+                showAlert('Text-to-speech failed. Please try again.', 'error');
+            };
+            
+            try {
+                speechSynthesis.speak(currentUtterance);
+            } catch (error) {
+                showAlert('Failed to start text-to-speech. Please try again.', 'error');
+            }
+        }
+
+        function showAlert(message, type = 'info') {
+            const existingAlert = document.querySelector('.alert');
+            if (existingAlert) {
+                existingAlert.remove();
+            }
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 20px;
+                border-radius: 8px;
+                color: white;
+                font-weight: 500;
+                z-index: 1000;
+                max-width: 300px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                animation: slideIn 0.3s ease;
+            `;
+            
+            switch (type) {
+                case 'success':
+                    alert.style.backgroundColor = '#28a745';
+                    break;
+                case 'error':
+                    alert.style.backgroundColor = '#dc3545';
+                    break;
+                case 'warning':
+                    alert.style.backgroundColor = '#ffc107';
+                    alert.style.color = '#333';
+                    break;
+                default:
+                    alert.style.backgroundColor = '#17a2b8';
+            }
+            
+            document.body.appendChild(alert);
+            
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.style.animation = 'slideOut 0.3s ease';
+                    setTimeout(() => {
+                        if (alert.parentNode) {
+                            alert.remove();
+                        }
+                    }, 300);
+                }
+            }, 4000);
+        }
+
+        // Add CSS animations
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

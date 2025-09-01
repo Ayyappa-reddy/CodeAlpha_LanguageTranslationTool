@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Synthesis Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .warning { background: #fff3cd; color: #856404; }
+        textarea {
+            width: 100%;
+            height: 100px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .browser-info {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .browser-specific {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 Speech Synthesis Test</h1>
+        
+        <div id="status" class="status info">
+            Testing speech synthesis...
+        </div>
+        
+        <div class="browser-info">
+            <h3>Browser Information:</h3>
+            <div id="browserInfo"></div>
+        </div>
+        
+        <div id="browserSpecific" class="browser-specific" style="display: none;">
+            <h3>Browser-Specific Information:</h3>
+            <div id="browserSpecificInfo"></div>
+        </div>
+        
+        <h3>Test Text:</h3>
+        <textarea id="testText">Hello, this is a test of speech synthesis. How are you today?</textarea>
+        
+        <h3>Quick Tests:</h3>
+        <button onclick="testEnglish()" id="testEnglishBtn">Test English</button>
+        <button onclick="testSpanish()" id="testSpanishBtn">Test Spanish</button>
+        <button onclick="testFrench()" id="testFrenchBtn">Test French</button>
+        <button onclick="testCustom()" id="testCustomBtn">Test Custom Text</button>
+        <button onclick="listVoices()" id="listVoicesBtn">List Available Voices</button>
+        <button onclick="testWithoutVoice()" id="testWithoutVoiceBtn">Test Without Voice Selection</button>
+        <button onclick="testMinimal()" id="testMinimalBtn">Test Minimal Settings</button>
+        <button onclick="testBraveFix()" id="testBraveFixBtn">Test Brave Fix</button>
+        
+        <h3>Voice Information:</h3>
+        <div id="voiceInfo"></div>
+        
+        <h3>Alternative Solutions:</h3>
+        <div id="alternatives"></div>
+    </div>
+
+    <script>
+        let speechSynthesis = window.speechSynthesis;
+        let voicesLoaded = false;
+        let speechSupported = false;
+        let isBrave = false;
+        let isFirefox = false;
+        
+        function updateStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+        
+        function updateBrowserInfo() {
+            const browserInfo = document.getElementById('browserInfo');
+            const userAgent = navigator.userAgent;
+            const speechSupport = !!window.speechSynthesis;
+            const speechUtteranceSupport = !!window.SpeechSynthesisUtterance;
+            
+            // Detect specific browsers
+            isBrave = userAgent.includes('Brave') || (userAgent.includes('Chrome') && navigator.brave?.isBrave());
+            isFirefox = userAgent.includes('Firefox');
+            
+            let html = `
+                <p><strong>User Agent:</strong> ${userAgent}</p>
+                <p><strong>Speech Synthesis Support:</strong> ${speechSupport ? '✅ Yes' : '❌ No'}</p>
+                <p><strong>SpeechSynthesisUtterance Support:</strong> ${speechUtteranceSupport ? '✅ Yes' : '❌ No'}</p>
+                <p><strong>Browser:</strong> ${getBrowserName()}</p>
+                <p><strong>Platform:</strong> ${navigator.platform}</p>
+            `;
+            
+            browserInfo.innerHTML = html;
+            
+            // Show browser-specific information
+            showBrowserSpecificInfo();
+        }
+        
+        function showBrowserSpecificInfo() {
+            const browserSpecific = document.getElementById('browserSpecific');
+            const browserSpecificInfo = document.getElementById('browserSpecificInfo');
+            
+            if (isBrave) {
+                browserSpecific.style.display = 'block';
+                browserSpecificInfo.innerHTML = `
+                    <h4>🦁 Brave Browser Detected</h4>
+                    <p>Brave has different speech synthesis behavior:</p>
+                    <ul>
+                        <li>Speech synthesis may be blocked by privacy settings</li>
+                        <li>Try enabling "Site and Shield Settings" → "Sound"</li>
+                        <li>Check Brave Shields settings for this site</li>
+                        <li>Try the "Test Brave Fix" button below</li>
+                        <li>Firefox typically works better for speech synthesis</li>
+                    </ul>
+                `;
+            } else if (isFirefox) {
+                browserSpecific.style.display = 'block';
+                browserSpecificInfo.innerHTML = `
+                    <h4>🦊 Firefox Browser Detected</h4>
+                    <p>Firefox typically has good speech synthesis support:</p>
+                    <ul>
+                        <li>Speech synthesis should work well in Firefox</li>
+                        <li>Check browser permissions if speech doesn't work</li>
+                        <li>Firefox may have more voice options available</li>
+                    </ul>
+                `;
+            } else {
+                browserSpecific.style.display = 'none';
+            }
+        }
+        
+        function getBrowserName() {
+            const userAgent = navigator.userAgent;
+            if (isBrave) return 'Brave';
+            if (userAgent.includes('Chrome')) return 'Chrome';
+            if (userAgent.includes('Firefox')) return 'Firefox';
+            if (userAgent.includes('Safari')) return 'Safari';
+            if (userAgent.includes('Edge')) return 'Edge';
+            if (userAgent.includes('Opera')) return 'Opera';
+            return 'Unknown';
+        }
+        
+        function initializeSpeechSynthesis() {
+            if (!speechSynthesis) {
+                updateStatus('❌ Speech synthesis not supported in this browser', 'error');
+                speechSupported = false;
+                disableButtons();
+                showAlternatives();
+                return;
+            }
+            
+            speechSupported = true;
+            
+            // Brave-specific initialization
+            if (isBrave) {
+                updateStatus('🦁 Brave detected - trying Brave-specific initialization...', 'info');
+                // Force voice loading in Brave
+                setTimeout(() => {
+                    speechSynthesis.getVoices();
+                    loadVoices();
+                }, 100);
+            }
+            
+            // Try to load voices immediately
+            loadVoices();
+            
+            // Listen for voices to be loaded
+            speechSynthesis.onvoiceschanged = function() {
+                loadVoices();
+            };
+            
+            // Fallback: try to load voices after delays
+            setTimeout(loadVoices, 1000);
+            setTimeout(loadVoices, 3000);
+        }
+        
+        function loadVoices() {
+            try {
+                const voices = speechSynthesis.getVoices();
+                if (voices && voices.length > 0) {
+                    voicesLoaded = true;
+                    updateStatus(`✅ Speech synthesis ready! ${voices.length} voices available`, 'success');
+                    listVoices();
+                } else {
+                    updateStatus('⏳ Loading voices...', 'info');
+                }
+            } catch (error) {
+                console.error('Error loading voices:', error);
+                updateStatus('⚠️ Error loading voices, but will try anyway', 'warning');
+                voicesLoaded = true;
+            }
+        }
+        
+        function speakText(text, lang = 'en-US', useVoiceSelection = true, minimal = false, braveFix = false) {
+            if (!speechSynthesis) {
+                updateStatus('❌ Speech synthesis not supported', 'error');
+                return;
+            }
+            
+            // Stop any current speech
+            speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            if (minimal || braveFix) {
+                // Use minimal settings for maximum compatibility
+                utterance.lang = 'en-US';
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+            } else {
+                utterance.lang = lang;
+                utterance.rate = 0.9;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+            }
+            
+            // Only try to set voice if requested and voices are available
+            if (useVoiceSelection && !minimal && !braveFix) {
+                const voices = speechSynthesis.getVoices();
+                if (voices && voices.length > 0) {
+                    // Try to find a voice for the language
+                    let preferredVoice = voices.find(voice => 
+                        voice.lang.toLowerCase() === lang.toLowerCase()
+                    );
+                    
+                    // If not found, try to find a voice that starts with the language code
+                    if (!preferredVoice) {
+                        const langPrefix = lang.split('-')[0];
+                        preferredVoice = voices.find(voice => 
+                            voice.lang.toLowerCase().startsWith(langPrefix.toLowerCase())
+                        );
+                    }
+                    
+                    // If still not found, use the first available voice
+                    if (!preferredVoice) {
+                        preferredVoice = voices[0];
+                    }
+                    
+                    if (preferredVoice) {
+                        try {
+                            utterance.voice = preferredVoice;
+                            console.log(`Using voice: ${preferredVoice.name} (${preferredVoice.lang})`);
+                        } catch (error) {
+                            console.log('Failed to set voice, using default');
+                        }
+                    } else {
+                        console.log('No voice selected, using default');
+                    }
+                } else {
+                    console.log('No voices available, using default voice');
+                }
+            } else {
+                console.log('Skipping voice selection, using default');
+            }
+            
+            utterance.onstart = function() {
+                updateStatus('🔊 Speaking...', 'info');
+            };
+            
+            utterance.onend = function() {
+                updateStatus('✅ Speech completed', 'success');
+            };
+            
+            utterance.onerror = function(event) {
+                console.error('Speech error:', event);
+                let errorMessage = `❌ Speech error: ${event.error}`;
+                
+                if (event.error === 'synthesis-failed') {
+                    if (isBrave) {
+                        errorMessage = '❌ Speech synthesis failed in Brave. Try Firefox for better speech synthesis support, or check Brave privacy settings.';
+                    } else {
+                        errorMessage = '❌ Speech synthesis failed. This might be due to browser limitations or system settings. Try the "Test Minimal Settings" button.';
+                    }
+                } else if (event.error === 'audio-busy') {
+                    errorMessage = '❌ Audio is busy. Please wait a moment and try again.';
+                } else if (event.error === 'audio-hardware') {
+                    errorMessage = '❌ Audio hardware error. Please check your speakers/headphones.';
+                } else if (event.error === 'not-allowed') {
+                    errorMessage = '❌ Speech synthesis not allowed. Please check your browser permissions.';
+                }
+                
+                updateStatus(errorMessage, 'error');
+                showAlternatives();
+            };
+            
+            try {
+                speechSynthesis.speak(utterance);
+            } catch (error) {
+                console.error('Error starting speech:', error);
+                updateStatus('❌ Failed to start speech', 'error');
+                showAlternatives();
+            }
+        }
+        
+        function testEnglish() {
+            speakText('Hello, this is a test of English speech synthesis.', 'en-US');
+        }
+        
+        function testSpanish() {
+            speakText('Hola, esto es una prueba de síntesis de voz en español.', 'es-ES');
+        }
+        
+        function testFrench() {
+            speakText('Bonjour, ceci est un test de synthèse vocale en français.', 'fr-FR');
+        }
+        
+        function testCustom() {
+            const text = document.getElementById('testText').value;
+            if (text.trim()) {
+                speakText(text, 'en-US');
+            } else {
+                updateStatus('❌ Please enter some text to test', 'error');
+            }
+        }
+        
+        function testWithoutVoice() {
+            const text = document.getElementById('testText').value;
+            if (text.trim()) {
+                speakText(text, 'en-US', false);
+            } else {
+                speakText('Hello, this is a test without voice selection.', 'en-US', false);
+            }
+        }
+        
+        function testMinimal() {
+            const text = document.getElementById('testText').value;
+            if (text.trim()) {
+                speakText(text, 'en-US', false, true);
+            } else {
+                speakText('Hello, this is a minimal test.', 'en-US', false, true);
+            }
+        }
+        
+        function testBraveFix() {
+            const text = document.getElementById('testText').value;
+            if (text.trim()) {
+                speakText(text, 'en-US', false, true, true);
+            } else {
+                speakText('Hello, this is a Brave-specific test.', 'en-US', false, true, true);
+            }
+        }
+        
+        function listVoices() {
+            const voices = speechSynthesis.getVoices();
+            const voiceInfo = document.getElementById('voiceInfo');
+            
+            if (voices && voices.length > 0) {
+                let html = '<h4>Available Voices:</h4><ul>';
+                voices.forEach(voice => {
+                    html += `<li><strong>${voice.name}</strong> (${voice.lang}) - ${voice.default ? 'Default' : 'Available'}</li>`;
+                });
+                html += '</ul>';
+                voiceInfo.innerHTML = html;
+            } else {
+                voiceInfo.innerHTML = '<p>No voices available yet. Please wait a moment and try again.</p>';
+            }
+        }
+        
+        function showAlternatives() {
+            const alternatives = document.getElementById('alternatives');
+            let html = '<h4>If speech synthesis doesn\'t work:</h4><ul>';
+            
+            if (isBrave) {
+                html += `
+                    <li><strong>Try Firefox:</strong> Firefox typically has better speech synthesis support</li>
+                    <li><strong>Check Brave settings:</strong> Go to Site and Shield Settings → Sound</li>
+                    <li><strong>Disable Brave Shields:</strong> Temporarily disable shields for this site</li>
+                    <li><strong>Check privacy settings:</strong> Ensure speech synthesis is allowed</li>
+                `;
+            } else {
+                html += `
+                    <li><strong>Try a different browser:</strong> Chrome, Firefox, or Safari</li>
+                    <li><strong>Check browser permissions:</strong> Allow speech synthesis in your browser settings</li>
+                    <li><strong>Check audio settings:</strong> Ensure your speakers/headphones are working</li>
+                `;
+            }
+            
+            html += `
+                <li><strong>Try the main translation app:</strong> The translation features work without speech synthesis</li>
+                <li><strong>Use the demo page:</strong> <a href="/demo.html">Demo Mode</a> works without Azure credentials</li>
+            </ul>`;
+            
+            alternatives.innerHTML = html;
+        }
+        
+        function disableButtons() {
+            const buttons = ['testEnglishBtn', 'testSpanishBtn', 'testFrenchBtn', 'testCustomBtn', 'listVoicesBtn', 'testWithoutVoiceBtn', 'testMinimalBtn', 'testBraveFixBtn'];
+            buttons.forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) btn.disabled = true;
+            });
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            updateBrowserInfo();
+            initializeSpeechSynthesis();
+        });
+    </script>
+</body>
+</html>
